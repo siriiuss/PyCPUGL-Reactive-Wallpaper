@@ -10,6 +10,8 @@ import win32con
 from win32api import GetSystemMetrics
 import pystray
 from PIL import Image, ImageDraw
+import sys
+import os
 
 try:
     ctypes.windll.user32.SetProcessDPIAware()
@@ -22,8 +24,18 @@ GLOBAL_INTERVAL = 0.2
 print(WINDOW_SIZE)
 
 
+def resource_path(relative_path):
+    try:
+        base_path = sys._MEIPASS
+    except Exception:
+        base_path = os.path.abspath(".")
+
+    return os.path.join(base_path, relative_path)
+
+
 def load_shader(path):
-    with open(path, 'r') as f:
+    full_path = resource_path(path)
+    with open(full_path, 'r') as f:
         return f.read()
 
 
@@ -34,6 +46,13 @@ ui_fragment_source = load_shader("shaders/ui_fragment.glsl")
 
 
 def make_wallpaper(window_handle):
+    win32gui.ShowWindow(window_handle, win32con.SW_HIDE)
+
+    style = win32gui.GetWindowLong(window_handle, win32con.GWL_EXSTYLE)
+    style = style & ~win32con.WS_EX_APPWINDOW
+    style = style | win32con.WS_EX_TOOLWINDOW
+    win32gui.SetWindowLong(window_handle, win32con.GWL_EXSTYLE, style)
+
     progman = win32gui.FindWindow("Progman", None)
     win32gui.SendMessageTimeout(progman, 0x052C, 0, 0, win32con.SMTO_NORMAL, 1000)
 
@@ -48,6 +67,8 @@ def make_wallpaper(window_handle):
 
     win32gui.EnumWindows(find_workerw, None)
     win32gui.SetParent(window_handle, workerw)
+
+    win32gui.ShowWindow(window_handle, win32con.SW_SHOW)
 
 
 def create_tray_image():
@@ -204,12 +225,8 @@ class WallpaperApp:
 
         actual_time = time.time() - self.start_time
 
-        if self.paused:
-            pass
-        else:
-            self.visual_time += (actual_time - self.visual_time) * 0.05
-
         if not self.paused:
+            self.visual_time += (actual_time - self.visual_time) * 0.05
             self.display_temp = (self.display_temp * 0.95) + (self.cpu_temp * 0.05)
 
         min_temp = 40.0
